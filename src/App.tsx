@@ -43,6 +43,10 @@ export default function App() {
   const [selectedDifficulty, setSelectedDifficulty] = useState<Difficulty | 'All'>('All');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [shareFormData, setShareFormData] = useState({ name: '', email: '', modelName: '', description: '' });
+  const [shareFormSubmitting, setShareFormSubmitting] = useState(false);
+  const [shareFormSuccess, setShareFormSuccess] = useState(false);
 
   const [hoveredNav, setHoveredNav] = useState<string | null>(null);
 
@@ -97,11 +101,52 @@ export default function App() {
       if (event.key === 'Escape' && selectedDrawingId) {
         setSelectedDrawingId(null);
       }
+      if (event.key === 'Escape' && shareModalOpen) {
+        setShareModalOpen(false);
+      }
     };
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [selectedDrawingId]);
+  }, [selectedDrawingId, shareModalOpen]);
+
+  // Handle share form submission
+  const handleShareSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setShareFormSubmitting(true);
+
+    try {
+      // Send email via FormSubmit
+      const formData = new FormData();
+      formData.append('name', shareFormData.name);
+      formData.append('email', shareFormData.email);
+      formData.append('modelName', shareFormData.modelName);
+      formData.append('description', shareFormData.description);
+      formData.append('_subject', `New Model Submission from ${shareFormData.name}`);
+      formData.append('_captcha', 'false');
+
+      const response = await fetch('https://formsubmit.co/catiadrawlab@gmail.com', {
+        method: 'POST',
+        body: formData
+      });
+
+      if (response.ok) {
+        setShareFormSuccess(true);
+        setShareFormData({ name: '', email: '', modelName: '', description: '' });
+        setTimeout(() => {
+          setShareModalOpen(false);
+          setShareFormSuccess(false);
+        }, 2000);
+      } else {
+        alert('Failed to submit form. Please try again.');
+      }
+    } catch (error) {
+      console.error('Error submitting form:', error);
+      alert('Error submitting form. Please try again.');
+    } finally {
+      setShareFormSubmitting(false);
+    }
+  };
 
   // Debounce search query
   useEffect(() => {
@@ -326,7 +371,7 @@ export default function App() {
                         Browse Drawings
                       </button>
                       <button 
-                        onClick={() => window.open('https://youtube.com/@catiadb', '_blank')}
+                        onClick={() => window.open('https://www.youtube.com/channel/UCh5shRiawrHhkaCw4gw0d3g', '_blank')}
                         className="tech-button-secondary scale-110"
                       >
                         <Play className="w-5 h-5 text-blue-500" />
@@ -825,10 +870,8 @@ export default function App() {
               </p>
               <div className="flex flex-wrap gap-3">
                  {[
-                   { name: 'TikTok', url: 'https://tiktok.com/@catiadb' },
-                   { name: 'YouTube', url: 'https://youtube.com/@catiadb' },
-                   { name: 'Instagram', url: 'https://instagram.com/catiadb' },
-                   { name: 'LinkedIn', url: 'https://linkedin.com/company/catiadb' }
+                   { name: 'YouTube', url: 'https://www.youtube.com/channel/UCh5shRiawrHhkaCw4gw0d3g' },
+                   { name: 'Instagram', url: 'https://instagram.com/catiadb' }
                  ].map(social => (
                    <a key={social.name} href={social.url} target="_blank" rel="noopener noreferrer" className="px-3 py-2 border border-slate-800 rounded bg-slate-900/50 text-slate-400 hover:text-white hover:border-blue-500 transition-all text-[10px] font-bold uppercase tracking-wider">{social.name}</a>
                  ))}
@@ -838,19 +881,8 @@ export default function App() {
               <h4 className="text-white font-bold mb-6 uppercase tracking-widest text-xs">Quick Links</h4>
               <ul className="space-y-4 text-sm text-slate-400">
                 <li><button onClick={() => scrollTo('drawing-grid-start')} className="hover:text-blue-500 transition-colors text-left">Browse Drawings</button></li>
-                <li><a href="https://youtube.com/@catiadb" target="_blank" rel="noopener noreferrer" className="hover:text-blue-500 transition-colors">Watch Tutorials</a></li>
+                <li><a href="https://www.youtube.com/channel/UCh5shRiawrHhkaCw4gw0d3g" target="_blank" rel="noopener noreferrer" className="hover:text-blue-500 transition-colors">Watch Tutorials</a></li>
                 <li><button onClick={() => scrollTo('categories-section')} className="hover:text-blue-500 transition-colors text-left">Categories</button></li>
-                <li><a href="/privacy-policy" className="hover:text-blue-500 transition-colors">Privacy Policy</a></li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="text-white font-bold mb-6 uppercase tracking-widest text-xs">Community</h4>
-              <ul className="space-y-4 text-sm text-slate-400">
-                <li><a href="https://discord.gg/catiadb" target="_blank" rel="noopener noreferrer" className="hover:text-blue-500 transition-colors">Discord Channel</a></li>
-                <li><a href="mailto:support@catiadb.com" className="hover:text-blue-500 transition-colors">Support Forum</a></li>
-                <li><a href="mailto:requests@catiadb.com" className="hover:text-blue-500 transition-colors">Tutorial Requests</a></li>
-                <li><button onClick={() => window.open('mailto:share@catiadb.com?subject=Model Submission', '_blank')} className="hover:text-blue-500 transition-colors text-left">Share Your Models</button></li>
-                <li><button onClick={() => window.open('https://newsletter.catiadb.com', '_blank')} className="hover:text-blue-500 transition-colors text-left">Newsletter</button></li>
               </ul>
             </div>
           </div>
@@ -860,6 +892,102 @@ export default function App() {
           </div>
         </div>
       </footer>
+
+      {/* Share Models Modal */}
+      <AnimatePresence>
+        {shareModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4"
+            onClick={() => setShareModalOpen(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="bg-slate-900 border border-slate-700 rounded-lg shadow-xl max-w-md w-full p-6"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex justify-between items-center mb-6">
+                <h2 className="text-2xl font-bold text-white">Share Your Model</h2>
+                <button
+                  onClick={() => setShareModalOpen(false)}
+                  className="text-slate-400 hover:text-white transition-colors"
+                >
+                  <X className="w-6 h-6" />
+                </button>
+              </div>
+
+              {shareFormSuccess ? (
+                <div className="text-center py-8">
+                  <div className="text-green-500 text-4xl mb-4">✓</div>
+                  <p className="text-white font-semibold mb-2">Thank You!</p>
+                  <p className="text-slate-400 text-sm">Your model submission has been sent successfully.</p>
+                </div>
+              ) : (
+                <form onSubmit={handleShareSubmit} className="space-y-4">
+                  <div>
+                    <label className="block text-sm font-medium text-slate-300 mb-2">Your Name</label>
+                    <input
+                      type="text"
+                      required
+                      value={shareFormData.name}
+                      onChange={(e) => setShareFormData({ ...shareFormData, name: e.target.value })}
+                      className="w-full px-4 py-2 bg-slate-800 border border-slate-700 rounded text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-colors"
+                      placeholder="John Doe"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-slate-300 mb-2">Your Email</label>
+                    <input
+                      type="email"
+                      required
+                      value={shareFormData.email}
+                      onChange={(e) => setShareFormData({ ...shareFormData, email: e.target.value })}
+                      className="w-full px-4 py-2 bg-slate-800 border border-slate-700 rounded text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-colors"
+                      placeholder="your@email.com"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-slate-300 mb-2">Model Name</label>
+                    <input
+                      type="text"
+                      required
+                      value={shareFormData.modelName}
+                      onChange={(e) => setShareFormData({ ...shareFormData, modelName: e.target.value })}
+                      className="w-full px-4 py-2 bg-slate-800 border border-slate-700 rounded text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-colors"
+                      placeholder="e.g., Mechanical Bracket"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-slate-300 mb-2">Description</label>
+                    <textarea
+                      required
+                      value={shareFormData.description}
+                      onChange={(e) => setShareFormData({ ...shareFormData, description: e.target.value })}
+                      className="w-full px-4 py-2 bg-slate-800 border border-slate-700 rounded text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-colors resize-none h-24"
+                      placeholder="Describe your model..."
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={shareFormSubmitting}
+                    className="w-full px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-900 text-white font-semibold rounded transition-colors"
+                  >
+                    {shareFormSubmitting ? 'Sending...' : 'Send Model'}
+                  </button>
+                </form>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Onboarding Tutorial */}
       <OnboardingTutorial
