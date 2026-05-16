@@ -34,11 +34,11 @@ export const MagneticButton: React.FC<{
         x: isHovered ? mousePosition.x : 0,
         y: isHovered ? mousePosition.y : 0,
       }}
-      transition={
-        duration,
-        repeat: Infinity,
-        ease: [0.42, 0, 0.58, 1]
-      }
+      transition={{
+        type: "spring",
+        stiffness: 300,
+        damping: 20
+      }}
       whileHover={{ scale: 1.05 }}
       whileTap={{ scale: 0.95 }}
     >
